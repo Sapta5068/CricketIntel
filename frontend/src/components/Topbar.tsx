@@ -17,7 +17,10 @@ import {
   Sparkles,
   Clock,
   LogIn,
+  LogOut,
 } from 'lucide-react'
+
+import { useAuth } from '../context/useAuth'
 
 export interface GlobalSearchResult {
   id: string
@@ -160,6 +163,26 @@ export default function Topbar({
   showBrand = false,
 }: TopbarProps) {
   const isDark = theme === 'dark'
+
+  // AUTHENTICATION
+
+  const { user, signOut } = useAuth()
+
+  const displayName =
+    user?.user_metadata?.full_name ||
+    user?.user_metadata?.name ||
+    user?.email?.split('@')[0] ||
+    'User'
+
+  const handleLogout = async () => {
+    try {
+      await signOut()
+    } catch (error) {
+      console.error('Logout failed:', error)
+    }
+  }
+
+  // UI STATES
 
   const [isSearchFocused, setIsSearchFocused] = useState(false)
 
@@ -351,7 +374,6 @@ export default function Topbar({
       {/* RIGHT SECTION */}
 
       <div className="flex shrink-0 items-center gap-2 md:gap-3">
-
         {/* GLOBAL SEARCH */}
 
         <div ref={searchContainerRef} className="relative">
@@ -494,19 +516,65 @@ export default function Topbar({
           )}
         </div>
 
-        {/* LOGIN BUTTON - PUBLIC HOMEPAGE ONLY */}
+        {/* USER PROFILE / LOGIN BUTTON */}
 
-        {showBrand && (
-          <button
-            type="button"
-            onClick={onLoginClick}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-3 sm:px-4 text-xs font-semibold text-white shadow-lg shadow-blue-600/15 transition hover:bg-blue-500 active:scale-95"
-            aria-label="Login to CricketIntel"
-            title="Login to CricketIntel"
+        {user ? (
+          <div
+            className={`flex h-10 items-center gap-2 rounded-xl border px-2 sm:px-3 ${
+              isDark
+                ? 'border-slate-700 bg-slate-900/70'
+                : 'border-slate-200 bg-slate-50'
+            }`}
           >
-            <LogIn size={16} />
-            <span>Login</span>
-          </button>
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white">
+              <UserRound size={15} />
+            </div>
+
+            <div className="hidden min-w-0 sm:block">
+              <p
+                className={`max-w-32 truncate text-xs font-semibold ${
+                  isDark ? 'text-white' : 'text-slate-900'
+                }`}
+              >
+                {displayName}
+              </p>
+
+              <p
+                className={`max-w-32 truncate text-[9px] ${
+                  isDark ? 'text-slate-400' : 'text-slate-500'
+                }`}
+              >
+                {user.email}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Logout"
+              aria-label="Logout"
+              className={`ml-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition ${
+                isDark
+                  ? 'text-slate-400 hover:bg-red-500/10 hover:text-red-400'
+                  : 'text-slate-500 hover:bg-red-50 hover:text-red-500'
+              }`}
+            >
+              <LogOut size={16} />
+            </button>
+          </div>
+        ) : (
+          showBrand && (
+            <button
+              type="button"
+              onClick={onLoginClick}
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-3 text-xs font-semibold text-white shadow-lg shadow-blue-600/15 transition hover:bg-blue-500 active:scale-95 sm:px-4"
+              aria-label="Login to CricketIntel"
+              title="Login to CricketIntel"
+            >
+              <LogIn size={16} />
+              <span>Login</span>
+            </button>
+          )
         )}
 
         {/* THEME TOGGLE */}
