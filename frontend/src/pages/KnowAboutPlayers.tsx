@@ -42,11 +42,14 @@ interface KnowAboutPlayersProps {
 
 type CategoryFilter = 'All Players' | 'Retained Players' | 'Auction Pool'
 
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
+
 const RETAINED_CSV_PATH =
-  'http://127.0.0.1:8000/api/players/retained-profiles-csv'
+  `${API_BASE_URL}/api/players/retained-profiles-csv`
 
 const AUCTION_CSV_PATH =
-  'http://127.0.0.1:8000/api/players/auction-profiles-csv'
+  `${API_BASE_URL}/api/players/auction-profiles-csv`
 
 // ==================================================
 // CSV PARSER
