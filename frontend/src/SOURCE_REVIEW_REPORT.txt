@@ -1,0 +1,15 @@
+IPL Auction Intelligence — source ZIP review
+
+Applied fixes:
+1. Fixed the AuctionSummary component prop mismatch by allowing the optional theme prop.
+2. Passed the required props to KnowAboutPlayers (theme, globalSearchQuery, and onGlobalSearchChange).
+3. Wired global search results into Teams and Players through their searchTarget prop.
+4. Preserved the selected scouting search term when navigating to Know About Players.
+
+Validation:
+- TypeScript/TSX transpile syntax check: PASSED
+- Relative import check: PASSED
+- Full TypeScript type-check/build was not possible from this upload because it contains only the src/ folder, not package.json, tsconfig.json, Vite configuration, or installed dependencies.
+- Backend API routes are not included, so API endpoint compatibility (including the Auction Summary endpoint) still needs backend verification.
+
+SYNTAX_DIAGNOSTIC_COUNT=0

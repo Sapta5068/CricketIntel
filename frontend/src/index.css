@@ -1,0 +1,58 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
+@import "tailwindcss";
+
+/* GLOBAL TYPOGRAPHY */
+
+:root {
+  font-family: 'Manrope', sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  font-optical-sizing: auto;
+}
+
+/* GLOBAL PAGE SETTINGS */
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  font-family: 'Manrope', sans-serif;
+}
+
+/* ROOT */
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+  font-family: 'Manrope', sans-serif;
+}
+
+/* ALL ELEMENTS */
+
+* {
+  font-family: inherit;
+}
+
+/* FORM ELEMENTS */
+
+button,
+input,
+select,
+textarea {
+  font-family: 'Manrope', sans-serif;
+}
+
+/* TEXT SELECTION */
+
+::selection {
+  background: #3B82F6;
+  color: white;
+}
