@@ -85,9 +85,33 @@ function priceOf(player: AuctionPoolPlayer): number {
 }
 function money(cr: number): string { return `₹${cr.toFixed(2)} Cr` }
 function teamLabel(code: string): string { return TEAMS.find((t) => t.code === code)?.name ?? code }
-function isOverseas(player: { country?: string | null }): boolean {
+function isOverseas(player: {
+  country?: string | null
+  status?: string | null
+  player_category?: string | null
+}): boolean {
+  // First check the classification from the retained-player CSV/API.
+  const category = [
+    player.status,
+    player.player_category,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .trim()
+    .toLowerCase()
+
+  if (category.includes('overseas')) {
+    return true
+  }
+
+  // Fallback: identify overseas players using their country.
   const country = (player.country ?? '').trim().toLowerCase()
-  return country !== '' && country !== 'india'
+
+  return (
+    country !== '' &&
+    country !== 'india' &&
+    country !== 'indian'
+  )
 }
 function roleOf(player: { specialism?: string | null; player_type?: string | null; role?: string | null }): string {
   return player.specialism || player.player_type || player.role || 'Unspecified'
