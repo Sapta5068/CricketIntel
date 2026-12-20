@@ -16,6 +16,7 @@ import {
   Info,
   Sparkles,
   Clock,
+  LogIn,
 } from 'lucide-react'
 
 export interface GlobalSearchResult {
@@ -30,6 +31,7 @@ export interface GlobalSearchResult {
 }
 
 interface TopbarProps {
+  onLoginClick: () => void
   onMenuClick: () => void
   theme: 'dark' | 'light'
   onToggleTheme: () => void
@@ -58,7 +60,6 @@ const NOTIFICATIONS_STORAGE_KEY = 'cricketintel_notifications_v1'
 const WELCOME_STORAGE_KEY = 'cricketintel_welcome_shown_v1'
 const VERSION_STORAGE_KEY = 'cricketintel_seen_app_version_v1'
 
-// Increase this version whenever you publish a new site update.
 const APP_UPDATE_VERSION = '1.0.0'
 
 // ==================================================
@@ -116,6 +117,7 @@ function getInitialNotifications(): NotificationItem[] {
     }
 
     localStorage.setItem(VERSION_STORAGE_KEY, APP_UPDATE_VERSION)
+
     localStorage.setItem(
       NOTIFICATIONS_STORAGE_KEY,
       JSON.stringify(notifications),
@@ -154,6 +156,7 @@ export default function Topbar({
   searchResults,
   searchLoading,
   onSelectSearchResult,
+  onLoginClick,
   showBrand = false,
 }: TopbarProps) {
   const isDark = theme === 'dark'
@@ -490,6 +493,21 @@ export default function Topbar({
             </div>
           )}
         </div>
+
+        {/* LOGIN BUTTON - PUBLIC HOMEPAGE ONLY */}
+
+        {showBrand && (
+          <button
+            type="button"
+            onClick={onLoginClick}
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-3 sm:px-4 text-xs font-semibold text-white shadow-lg shadow-blue-600/15 transition hover:bg-blue-500 active:scale-95"
+            aria-label="Login to CricketIntel"
+            title="Login to CricketIntel"
+          >
+            <LogIn size={16} />
+            <span>Login</span>
+          </button>
+        )}
 
         {/* THEME TOGGLE */}
 

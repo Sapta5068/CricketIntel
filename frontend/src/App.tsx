@@ -460,6 +460,10 @@ export default function App() {
       >
         {/* Topbar */}
         <Topbar
+        onLoginClick={() => {
+  setPendingPage('Dashboard')
+  setAuthView('login')
+}}
           onMenuClick={() => setMobileSidebarOpen(true)}
           theme={theme}
           onToggleTheme={handleThemeToggle}
