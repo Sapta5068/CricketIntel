@@ -16,7 +16,7 @@ router = APIRouter(
     tags=["Analytics"]
 )
 
-
+from app.services.swot_analysis import calculate_swot_analysis
 # ==================================================
 # 1. IPL OVERVIEW
 # ==================================================
@@ -123,4 +123,19 @@ def refresh_analytics_datasets():
         raise HTTPException(
             status_code=500,
             detail=f"Dataset refresh failed: {str(error)}"
+        )
+
+    # ==================================================
+# 7. SWOT ANALYSIS
+# ==================================================
+
+@router.get("/swot")
+def get_swot_analysis():
+    try:
+        return calculate_swot_analysis()
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to calculate SWOT analysis: {str(e)}"
         )
