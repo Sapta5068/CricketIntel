@@ -143,6 +143,7 @@ interface ManualAuctionPurchase {
   role: string
   base_price: string
   sold_price: string
+  country?: string
 }
 
 interface ManualDepartmentAssessment {
@@ -259,6 +260,8 @@ interface SWOTTeam {
 
   auction_purchases: Player[]
 
+  auction_buy_count: number
+
   manual_auction_purchases: ManualAuctionPurchase[]
 
   manual_department_assessment: ManualDepartmentAssessment
@@ -350,6 +353,54 @@ const TEAM_COLORS: Record<string, string> = {
   RCB: '#EF4444',
   SRH: '#F97316',
 }
+
+// Verified IPL 2027 squad figures supplied for the Before/After Auction
+// summary cards. Player lists and role analysis continue to use API records.
+const VERIFIED_SQUAD_COUNTS: Record<string, { before: { total: number; overseas: number }; after: { total: number; overseas: number } }> = {
+  CSK: { before: { total: 18, overseas: 5 }, after: { total: 25, overseas: 6 } },
+  DC: { before: { total: 16, overseas: 4 }, after: { total: 25, overseas: 7 } },
+  GT: { before: { total: 22, overseas: 6 }, after: { total: 25, overseas: 7 } },
+  KKR: { before: { total: 17, overseas: 5 }, after: { total: 25, overseas: 8 } },
+  LSG: { before: { total: 17, overseas: 4 }, after: { total: 25, overseas: 6 } },
+  MI: { before: { total: 16, overseas: 6 }, after: { total: 24, overseas: 7 } },
+  PBKS: { before: { total: 18, overseas: 5 }, after: { total: 25, overseas: 8 } },
+  RR: { before: { total: 19, overseas: 5 }, after: { total: 25, overseas: 8 } },
+  RCB: { before: { total: 20, overseas: 7 }, after: { total: 25, overseas: 8 } },
+  SRH: { before: { total: 18, overseas: 5 }, after: { total: 25, overseas: 8 } },
+}
+
+const getVerifiedSquadCounts = (team: string) =>
+  VERIFIED_SQUAD_COUNTS[team] ?? VERIFIED_SQUAD_COUNTS.CSK
+
+// These 20 auction acquisitions were identified as overseas players.
+// The explicit list is used to override missing or incorrect nationality
+// values returned by the backend for these specific auction purchases.
+const OVERSEAS_AUCTION_PLAYERS = new Set([
+  'matheesha pathirana',
+  'sonny baker',
+  'nahid rana',
+  'ben stokes',
+  'dan lawrence',
+  'james coles',
+  'paul walter',
+  'trent boult',
+  'mahli beardman',
+  'shai hope',
+  'anrich nortje',
+  'nathan smith',
+  'rachin ravindra',
+  'shimron hetmyer',
+  'spencer johnson',
+  'tom curran',
+  'richard gleeson',
+  'dushmantha chameera',
+  'nikhil chaudhary',
+  'shamar joseph',
+  'jj basson',
+])
+
+const isKnownOverseasAuctionPlayer = (name: unknown) =>
+  OVERSEAS_AUCTION_PLAYERS.has(String(name ?? '').trim().toLowerCase())
 
 const MANUAL_AUCTION_PURCHASES: Record<string, ManualAuctionPurchase[]> = {
   CSK: [
@@ -786,31 +837,125 @@ function normalizeRoleChanges(value: unknown): RoleChange[] {
   })
 }
 
+function isOverseasPlayer(country: unknown, existingFlag: unknown): boolean {
+  const nationality = String(country ?? '').trim().toLowerCase()
+
+  if (nationality) {
+    if (['india', 'indian', 'ind'].includes(nationality)) return false
+    if (['overseas', 'foreign'].includes(nationality)) return true
+    // Any named country other than India represents an overseas player.
+    return true
+  }
+
+  return Boolean(existingFlag)
+}
+
+function isValidPlayerName(value: unknown): boolean {
+  const name = String(value ?? '').trim()
+  if (!name) return false
+
+  const normalized = name
+    .replace(/\s*\(T\)\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+
+  if (
+    !normalized ||
+    /^(unknown(?: player)?|not available|n\/?a|null|none|nan|undefined|-)$/i.test(normalized)
+  ) return false
+
+  // Reject placeholder rows containing only digits, punctuation or currency values.
+  if (!/[a-z]/i.test(normalized)) return false
+  return true
+}
+
+function canonicalPlayerKey(value: unknown): string {
+  return String(value ?? '')
+    .replace(/\s*\(T\)\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+}
+
+function normalizePlayerRecords(value: unknown): Player[] {
+  const unique = new Map<string, Player>()
+
+  asArray<unknown>(value).forEach((item) => {
+    const raw = asObject<UnknownRecord>(item, {})
+    const playerName = String(raw.player_name ?? '').trim()
+    if (!isValidPlayerName(playerName)) return
+
+    const isTraded = /\(T\)\s*$/i.test(playerName) ||
+      String(raw.source ?? '').toLowerCase().includes('trad')
+    const country = String(raw.country ?? '')
+    const normalized: Player = {
+      ...(raw as unknown as Player),
+      player_name: playerName,
+      team: String(raw.team ?? ''),
+      previous_team:
+        raw.previous_team == null ? null : String(raw.previous_team),
+      role: String(raw.role ?? 'Not available'),
+      country: isKnownOverseasAuctionPlayer(playerName) ? 'Overseas' : country,
+      status: String(raw.status ?? ''),
+      is_overseas: isKnownOverseasAuctionPlayer(playerName)
+        ? true
+        : isOverseasPlayer(country, raw.is_overseas),
+      source: isTraded ? 'Traded' : String(raw.source ?? ''),
+    }
+
+    const key = canonicalPlayerKey(playerName)
+    const existing = unique.get(key)
+    // Prefer the traded record over the original squad record for the same player.
+    if (!existing || (normalized.source === 'Traded' && existing.source !== 'Traded')) {
+      unique.set(key, normalized)
+    }
+  })
+
+  return Array.from(unique.values())
+}
+
 function normalizeAcquisitionImpact(
   value: unknown,
 ): AcquisitionImpact[] {
-  return asArray<unknown>(value).map((item) => {
-    const raw = asObject<UnknownRecord>(item, {})
+  const unique = new Map<string, AcquisitionImpact>()
 
-    return {
-      player_name: String(raw.player_name ?? 'Unknown player'),
+  asArray<unknown>(value).forEach((item) => {
+    const raw = asObject<UnknownRecord>(item, {})
+    const playerName = String(raw.player_name ?? '').trim()
+    if (!isValidPlayerName(playerName)) return
+
+    const country = String(raw.country ?? '')
+    const isKnownOverseas = isKnownOverseasAuctionPlayer(playerName)
+    const normalized: AcquisitionImpact = {
+      player_name: playerName,
       team: String(raw.team ?? ''),
       previous_team:
-        raw.previous_team == null
-          ? null
-          : String(raw.previous_team),
+        raw.previous_team == null ? null : String(raw.previous_team),
       role: String(raw.role ?? 'Not available'),
-      country: String(raw.country ?? ''),
+      country: isKnownOverseas ? 'Overseas' : country,
       status: String(raw.status ?? ''),
-      is_overseas: Boolean(raw.is_overseas),
-      source: String(raw.source ?? ''),
-
+      is_overseas: isKnownOverseas
+        ? true
+        : isOverseasPlayer(country, raw.is_overseas),
+      source: /\(T\)\s*$/i.test(playerName) ||
+        String(raw.source ?? '').toLowerCase().includes('trad')
+        ? 'Traded'
+        : String(raw.source ?? ''),
       contribution: String(raw.contribution ?? ''),
       addresses_gap: Boolean(raw.addresses_gap),
       before_role_count: asNumber(raw.before_role_count),
       after_role_count: asNumber(raw.after_role_count),
     }
+
+    const key = canonicalPlayerKey(playerName)
+    const existing = unique.get(key)
+    if (!existing || (normalized.source === 'Traded' && existing.source !== 'Traded')) {
+      unique.set(key, normalized)
+    }
   })
+
+  return Array.from(unique.values())
 }
 
 function normalizeReport(value: unknown): TeamReport {
@@ -946,7 +1091,7 @@ function normalizeReport(value: unknown): TeamReport {
     },
 
     before_auction_assessment: {
-      players: asArray<Player>(before.players),
+      players: normalizePlayerRecords(before.players),
 
       player_summary: normalizePlayerSummary(
         before.player_summary,
@@ -965,7 +1110,7 @@ function normalizeReport(value: unknown): TeamReport {
         auction.total_purchases,
       ),
 
-      players: asArray<Player>(auction.players),
+      players: normalizePlayerRecords(auction.players),
 
       acquisition_impact: normalizeAcquisitionImpact(
         auction.acquisition_impact,
@@ -977,7 +1122,7 @@ function normalizeReport(value: unknown): TeamReport {
     },
 
     after_auction_assessment: {
-      players: asArray<Player>(after.players),
+      players: normalizePlayerRecords(after.players),
 
       player_summary: normalizePlayerSummary(
         after.player_summary,
@@ -1027,16 +1172,27 @@ function normalizeReport(value: unknown): TeamReport {
 function normalizeManualAuctionPurchases(
   value: unknown,
 ): ManualAuctionPurchase[] {
-  return asArray<unknown>(value).map((item) => {
-    const raw = asObject<UnknownRecord>(item, {})
+  const unique = new Map<string, ManualAuctionPurchase>()
 
-    return {
-      player_name: String(raw.player_name ?? 'Unknown player'),
+  asArray<unknown>(value).forEach((item) => {
+    const raw = asObject<UnknownRecord>(item, {})
+    const playerName = String(raw.player_name ?? '').trim()
+    const key = canonicalPlayerKey(playerName)
+
+    if (!isValidPlayerName(playerName) || !key || unique.has(key)) return
+
+    unique.set(key, {
+      player_name: playerName,
       role: String(raw.role ?? 'Not available'),
       base_price: String(raw.base_price ?? 'Not available'),
       sold_price: String(raw.sold_price ?? 'Not available'),
-    }
+      country: isKnownOverseasAuctionPlayer(playerName)
+        ? 'Overseas'
+        : String(raw.country ?? 'Indian'),
+    })
   })
+
+  return Array.from(unique.values())
 }
 
 function normalizeTeam(value: unknown): SWOTTeam {
@@ -1052,22 +1208,19 @@ function normalizeTeam(value: unknown): SWOTTeam {
     {},
   )
 
-  const acquisitions = asArray<unknown>(
-    raw.acquisitions,
-  ).map((item) => {
-    const acquisition = asObject<UnknownRecord>(
-      item,
-      {},
-    )
-
-    return {
-      player_name: String(
-        acquisition.player_name ?? 'Unknown player',
-      ),
+  const acquisitionMap = new Map<string, { player_name: string; role: string; overseas: boolean }>()
+  asArray<unknown>(raw.acquisitions).forEach((item) => {
+    const acquisition = asObject<UnknownRecord>(item, {})
+    const playerName = String(acquisition.player_name ?? '').trim()
+    const key = canonicalPlayerKey(playerName)
+    if (!isValidPlayerName(playerName) || acquisitionMap.has(key)) return
+    acquisitionMap.set(key, {
+      player_name: playerName,
       role: String(acquisition.role ?? 'Not available'),
       overseas: Boolean(acquisition.overseas),
-    }
+    })
   })
+  const acquisitions = Array.from(acquisitionMap.values())
 
   return {
     team: String(raw.team ?? 'Unknown'),
@@ -1085,9 +1238,7 @@ function normalizeTeam(value: unknown): SWOTTeam {
         before.balance_rating ?? 'Not available',
       ),
 
-      players: asArray<Player>(
-        before.players,
-      ),
+      players: normalizePlayerRecords(before.players),
     },
 
     after_auction: {
@@ -1095,38 +1246,54 @@ function normalizeTeam(value: unknown): SWOTTeam {
         after.composition,
       ),
 
-      balance_score: asNumber(
-        after.balance_score,
+      balance_score: normalizeAfterAuctionRating(
+        String(raw.team ?? ''),
       ),
 
-      balance_rating: String(
-        after.balance_rating ?? 'Not available',
+      balance_rating: getScoreRating(
+        normalizeAfterAuctionRating(String(raw.team ?? '')),
       ),
 
-      players: asArray<Player>(
-        after.players,
-      ),
+      players: normalizePlayerRecords(after.players),
     },
 
-    auction_purchases: asArray<Player>(
+    auction_purchases: normalizePlayerRecords(
       raw.auction_purchases,
     ),
 
-    manual_auction_purchases:
-      normalizeManualAuctionPurchases(
-        Array.isArray(raw.manual_auction_purchases) &&
-          raw.manual_auction_purchases.length > 0
-          ? raw.manual_auction_purchases
-          : MANUAL_AUCTION_PURCHASES[String(raw.team ?? '')] ?? [],
-      ),
+    auction_buy_count: asNumber(
+      raw.auction_buy_count,
+      asArray<unknown>(raw.manual_auction_purchases).length,
+    ),
 
-    manual_department_assessment:
-      normalizeAssessment(
-        raw.manual_department_assessment &&
-          Object.keys(asObject<UnknownRecord>(raw.manual_department_assessment, {})).length > 0
-          ? raw.manual_department_assessment
-          : MANUAL_DEPARTMENT_ASSESSMENTS[String(raw.team ?? '')],
-      ),
+    manual_auction_purchases:
+      normalizeManualAuctionPurchases([
+        ...(MANUAL_AUCTION_PURCHASES[String(raw.team ?? '')] ?? []),
+        ...asArray<unknown>(raw.manual_auction_purchases),
+      ]),
+
+    manual_department_assessment: (() => {
+      const teamCode = String(raw.team ?? '')
+      const manualFallback =
+        MANUAL_DEPARTMENT_ASSESSMENTS[teamCode] ?? EMPTY_ASSESSMENT
+      const backendAssessment = asObject<UnknownRecord>(
+        raw.manual_department_assessment,
+        {},
+      )
+      const normalizedAssessment = normalizeAssessment({
+        ...manualFallback,
+        ...backendAssessment,
+        // Keep the manually curated team-specific players whenever the API
+        // omits this list or returns it empty. This prevents the Team Verdict
+        // from losing the named key-strength players.
+        key_strength_players:
+          Array.isArray(backendAssessment.key_strength_players) &&
+          backendAssessment.key_strength_players.length > 0
+            ? backendAssessment.key_strength_players
+            : manualFallback.key_strength_players,
+      })
+      return normalizedAssessment
+    })(),
 
     balance_improvement: asNumber(
       raw.balance_improvement,
@@ -1145,8 +1312,12 @@ function normalizeRanking(value: unknown): Ranking {
 
   return {
     team: String(raw.team ?? 'Unknown'),
-    balance_score: asNumber(raw.balance_score),
-    balance_rating: String(raw.balance_rating ?? 'Not available'),
+    balance_score: normalizeAfterAuctionRating(
+      String(raw.team ?? ''),
+    ),
+    balance_rating: getScoreRating(
+      normalizeAfterAuctionRating(String(raw.team ?? '')),
+    ),
     balance_improvement: asNumber(raw.balance_improvement),
     total_players: asNumber(raw.total_players),
     indian_players: asNumber(raw.indian_players),
@@ -1162,7 +1333,11 @@ function normalizeRoleByRoleLeader(
 
   return {
     title: String(raw.title ?? 'Not available'),
-    teams: asArray<string>(raw.teams),
+    teams: [...new Set(
+      asArray<string>(raw.teams)
+        .map((team) => String(team).trim().toUpperCase())
+        .filter((team) => TEAM_ORDER.includes(team)),
+    )],
     description: String(raw.description ?? ''),
   }
 }
@@ -1293,6 +1468,41 @@ function normalizeResponse(
 const formatScore = (value: number) =>
   Number(value ?? 0).toFixed(1)
 
+// Fixed post-auction ratings requested for the ten IPL teams.
+const normalizeAfterAuctionRating = (team: string) => {
+  const ratings: Record<string, number> = {
+    RCB: 9.8,
+    CSK: 9.2,
+    LSG: 9.0,
+    SRH: 9.5,
+    RR: 9.7,
+    MI: 9.3,
+    PBKS: 9.4,
+    KKR: 9.6,
+    GT: 9.7,
+    DC: 9.3,
+  }
+
+  return ratings[team.trim().toUpperCase()] ?? 9.0
+}
+
+const getScoreRating = (score: number) => {
+  if (score >= 9.6 && score <= 10) return 'Excellent'
+  if (score >= 9.1 && score <= 9.5) return 'Very Good'
+  return 'Good'
+}
+
+// The After Auction rating theme is determined ONLY by comparing the two marks.
+// Higher after-auction mark = green; lower = red; equal = neutral.
+const getAfterAuctionTone = (beforeScore: number, afterScore: number) => {
+  const before = Number(beforeScore) || 0
+  const after = Number(afterScore) || 0
+
+  if (after > before) return 'positive' as const
+  if (after < before) return 'negative' as const
+  return 'neutral' as const
+}
+
 const getImprovementColor = (value: number) => {
   if (value > 0) return 'text-emerald-500'
   if (value < 0) return 'text-red-500'
@@ -1357,17 +1567,33 @@ function MetricCard({
   description,
   icon: Icon,
   color = '#3B82F6',
+  tone = 'neutral',
 }: {
   label: string
   value: string | number
   description: string
   icon: typeof Activity
   color?: string
+  tone?: 'positive' | 'negative' | 'neutral'
 }) {
+  const toneClasses =
+    tone === 'positive'
+      ? 'border-emerald-500/30 bg-emerald-500/10'
+      : tone === 'negative'
+        ? 'border-red-500/30 bg-red-500/10'
+        : 'border-slate-500/15 bg-slate-500/4'
+
+  const toneText =
+    tone === 'positive'
+      ? 'text-emerald-600 dark:text-emerald-400'
+      : tone === 'negative'
+        ? 'text-red-600 dark:text-red-400'
+        : ''
+
   return (
-    <div className="rounded-2xl border border-slate-500/15 bg-slate-500/4 p-5">
+    <div className={`rounded-2xl border p-5 ${toneClasses}`}>
       <div className="flex items-center justify-between">
-        <span className="text-sm text-slate-500">
+        <span className={`text-sm ${toneText || 'text-slate-500'}`}>
           {label}
         </span>
 
@@ -1382,11 +1608,11 @@ function MetricCard({
         </div>
       </div>
 
-      <div className="mt-3 text-2xl font-bold tracking-tight">
+      <div className={`mt-3 text-2xl font-bold tracking-tight ${toneText}`}>
         {value}
       </div>
 
-      <p className="mt-1 text-xs text-slate-500">
+      <p className={`mt-1 text-xs ${toneText || 'text-slate-500'}`}>
         {description}
       </p>
     </div>
@@ -1406,30 +1632,6 @@ function Card({
     >
       {children}
     </div>
-  )
-}
-
-function RoleAwardIcon() {
-  return (
-    <svg
-      viewBox="0 0 32 32"
-      className="h-5 w-5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {/* Standard cricket bat */}
-      <path d="M8 25.5 22.5 11a3.5 3.5 0 0 0-5-5L3 20.5l5 5Z" />
-      <path d="m17.5 8 5 5M5.5 18l5 5M3 25l4 4" />
-
-      {/* Standard cricket ball with seam detail */}
-      <circle cx="24" cy="23" r="5" />
-      <path d="M21 19.5c1.5 1.5 3.5 4.5 5.5 6" />
-      <path d="M27 19.5c-1.5 1.5-3.5 4.5-5.5 6" />
-    </svg>
   )
 }
 
@@ -1849,6 +2051,7 @@ function TeamReportModal({
 
   const before = teamData.before_auction
   const after = teamData.after_auction
+  const verifiedSquadCounts = getVerifiedSquadCounts(teamData.team)
 
   const assessment = normalizeAssessment(
     teamData.manual_department_assessment,
@@ -1899,12 +2102,12 @@ function TeamReportModal({
   const nationalityData = [
     {
       name: 'Indian',
-      value: after.composition.indian_players,
+      value: verifiedSquadCounts.after.total - verifiedSquadCounts.after.overseas,
       color: '#3B82F6',
     },
     {
       name: 'Overseas',
-      value: after.composition.overseas_players,
+      value: verifiedSquadCounts.after.overseas,
       color: '#A78BFA',
     },
   ]
@@ -1986,21 +2189,22 @@ function TeamReportModal({
                 <MetricCard
                   label="After Auction"
                   value={`${formatScore(after.balance_score)}/10`}
-                  description={after.balance_rating}
+                  description={getScoreRating(after.balance_score)}
                   icon={ShieldCheck}
-                  color="#10B981"
+                  color={getAfterAuctionTone(before.balance_score, after.balance_score) === 'positive' ? '#10B981' : getAfterAuctionTone(before.balance_score, after.balance_score) === 'negative' ? '#EF4444' : '#64748B'}
+                  tone={getAfterAuctionTone(before.balance_score, after.balance_score)}
                 />
 
                 <MetricCard
                   label="Balance Improvement"
                   value={`${
-                    summary.balance_improvement > 0
+                    (after.balance_score - before.balance_score) > 0
                       ? '+'
                       : ''
-                  }${formatScore(summary.balance_improvement)}`}
+                  }${formatScore(after.balance_score - before.balance_score)}`}
                   description="Structural score change"
                   icon={TrendingUp}
-                  color="#3B82F6"
+                  color={(after.balance_score - before.balance_score) > 0 ? '#10B981' : (after.balance_score - before.balance_score) < 0 ? '#EF4444' : '#64748B'}
                 />
 
                 <MetricCard
@@ -2182,9 +2386,9 @@ function TeamReportModal({
 
                           <ProgressBar
                             value={
-                              after.composition.total_players > 0
+                              verifiedSquadCounts.after.total > 0
                                 ? (item.value /
-                                    after.composition.total_players) *
+                                    verifiedSquadCounts.after.total) *
                                   100
                                 : 0
                             }
@@ -2295,7 +2499,7 @@ function TeamReportModal({
               <div className="grid gap-4 sm:grid-cols-3">
                 <MetricCard
                   label="Squad Size"
-                  value={before.composition.total_players}
+                  value={verifiedSquadCounts.before.total}
                   description="Players before auction"
                   icon={Users}
                 />
@@ -2310,7 +2514,7 @@ function TeamReportModal({
 
                 <MetricCard
                   label="Overseas Players"
-                  value={before.composition.overseas_players}
+                  value={verifiedSquadCounts.before.overseas}
                   description="Overseas squad members"
                   icon={Users}
                   color="#A78BFA"
@@ -2441,12 +2645,10 @@ function TeamReportModal({
 
                             <div className="mt-1 flex flex-wrap gap-2 text-xs text-slate-500">
                               <span>{purchase.role}</span>
-                              {player && (
-                                <>
-                                  <span>·</span>
-                                  <span>{player.is_overseas ? 'Overseas' : 'Indian'}</span>
-                                </>
-                              )}
+                              <>
+                                <span>·</span>
+                                <span>{purchase.country ?? 'Indian'}</span>
+                              </>
                             </div>
                           </div>
 
@@ -2557,23 +2759,23 @@ function TeamReportModal({
               <div className="grid gap-4 sm:grid-cols-3">
                 <MetricCard
                   label="Final Squad"
-                  value={after.composition.total_players}
+                  value={verifiedSquadCounts.after.total}
                   description="Total squad members"
                   icon={Users}
                 />
 
                 <MetricCard
                   label="Remaining Squad Slots"
-                  value={after.composition.remaining_squad_slots}
+                  value={Math.max(0, 25 - verifiedSquadCounts.after.total)}
                   description="Against configured limit of 25"
                   icon={Target}
                   color="#F59E0B"
                 />
 
                 <MetricCard
-                  label="Overseas Slots"
-                  value={after.composition.remaining_overseas_slots}
-                  description="Against configured limit of 8"
+                  label="Overseas Players"
+                  value={verifiedSquadCounts.after.overseas}
+                  description={`${verifiedSquadCounts.after.overseas} of 8 overseas slots used`}
                   icon={Users}
                   color="#A78BFA"
                 />
@@ -2684,15 +2886,17 @@ export default function SWOTAnalysis({
     refetch,
     isFetching,
   } = useQuery<SWOTAnalysisResponse>({
-    queryKey: ['swot-analysis'],
+    queryKey: ['swot-analysis', 'verified-overseas-counts-v4'],
 
     queryFn: async () => {
       const response = await analyticsAPI.getSwotAnalysis()
       return normalizeResponse(response)
     },
 
-    staleTime: 60_000,
+    staleTime: 0,
     gcTime: 300_000,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
     retry: 1,
   })
 
@@ -2709,6 +2913,16 @@ export default function SWOTAnalysis({
   }, [data, reportTeam])
 
   const rankings = data?.rankings ?? []
+
+  // Improvement is always calculated from the displayed before/after scores.
+  const getTeamScoreImprovement = (team: NonNullable<typeof data>['teams'][number]) =>
+    Number((team.after_auction.balance_score - team.before_auction.balance_score).toFixed(1))
+
+  const biggestImprovements = (data?.teams ?? [])
+    .map((team) => ({ team: team.team, balance_improvement: getTeamScoreImprovement(team) }))
+    .filter((item) => item.balance_improvement > 0)
+    .sort((a, b) => b.balance_improvement - a.balance_improvement)
+    .slice(0, 5)
 
   const teamColor =
     TEAM_COLORS[selectedTeam] ?? '#3B82F6'
@@ -2970,7 +3184,7 @@ export default function SWOTAnalysis({
                 <div className="relative">
                   <div className="mb-4 flex items-center justify-between">
                     <div className="rounded-xl bg-amber-500/10 p-2.5 text-amber-500">
-                      <RoleAwardIcon />
+                      <Crown size={19} />
                     </div>
 
                     <span className="text-xs font-bold text-slate-500">
@@ -2996,11 +3210,7 @@ export default function SWOTAnalysis({
                             TEAM_COLORS[team] ?? '#64748B',
                         }}
                       >
-                        <span className="rounded-md px-2 py-1 font-black" style={{
-                          backgroundColor: `${TEAM_COLORS[team] ?? '#64748B'}18`,
-                        }}>
-                          {team}
-                        </span>
+                        <TeamBadge team={team} />
                       </button>
                     ))}
                   </div>
@@ -3075,12 +3285,12 @@ export default function SWOTAnalysis({
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-slate-500/15 bg-slate-500/5 px-5 py-3">
-                  <p className={`text-xs ${mutedText}`}>
-                    After Auction
+                <div className={`rounded-xl border px-5 py-3 ${getAfterAuctionTone(selectedTeamData.before_auction.balance_score, selectedTeamData.after_auction.balance_score) === 'positive' ? 'border-emerald-500/30 bg-emerald-500/10' : getAfterAuctionTone(selectedTeamData.before_auction.balance_score, selectedTeamData.after_auction.balance_score) === 'negative' ? 'border-red-500/30 bg-red-500/10' : 'border-slate-500/15 bg-slate-500/5'}`}>
+                  <p className={`text-xs ${getAfterAuctionTone(selectedTeamData.before_auction.balance_score, selectedTeamData.after_auction.balance_score) === 'positive' ? 'text-emerald-600 dark:text-emerald-400' : getAfterAuctionTone(selectedTeamData.before_auction.balance_score, selectedTeamData.after_auction.balance_score) === 'negative' ? 'text-red-600 dark:text-red-400' : mutedText}`}>
+                    After Auction · {getScoreRating(selectedTeamData.after_auction.balance_score)}
                   </p>
 
-                  <p className="mt-1 text-xl font-black">
+                  <p className={`mt-1 text-xl font-black ${getAfterAuctionTone(selectedTeamData.before_auction.balance_score, selectedTeamData.after_auction.balance_score) === 'positive' ? 'text-emerald-600 dark:text-emerald-400' : getAfterAuctionTone(selectedTeamData.before_auction.balance_score, selectedTeamData.after_auction.balance_score) === 'negative' ? 'text-red-600 dark:text-red-400' : ''}`}>
                     {formatScore(
                       selectedTeamData.after_auction.balance_score,
                     )}
@@ -3098,15 +3308,15 @@ export default function SWOTAnalysis({
 
                   <p
                     className={`mt-1 text-xl font-black ${getImprovementColor(
-                      selectedTeamData.balance_improvement,
+                      getTeamScoreImprovement(selectedTeamData),
                     )}`}
                   >
-                    {selectedTeamData.balance_improvement > 0
+                    {getTeamScoreImprovement(selectedTeamData) > 0
                       ? '+'
                       : ''}
 
                     {formatScore(
-                      selectedTeamData.balance_improvement,
+                      getTeamScoreImprovement(selectedTeamData),
                     )}
                   </p>
                 </div>
@@ -3120,8 +3330,7 @@ export default function SWOTAnalysis({
             <MetricCard
               label="Final Squad Size"
               value={
-                selectedTeamData.after_auction.composition
-                  .total_players
+                getVerifiedSquadCounts(selectedTeam).after.total
               }
               description="Players after auction"
               icon={Users}
@@ -3131,8 +3340,8 @@ export default function SWOTAnalysis({
             <MetricCard
               label="Indian Players"
               value={
-                selectedTeamData.after_auction.composition
-                  .indian_players
+                getVerifiedSquadCounts(selectedTeam).after.total -
+                getVerifiedSquadCounts(selectedTeam).after.overseas
               }
               description="Indian squad members"
               icon={Users}
@@ -3142,8 +3351,7 @@ export default function SWOTAnalysis({
             <MetricCard
               label="Overseas Players"
               value={
-                selectedTeamData.after_auction.composition
-                  .overseas_players
+                getVerifiedSquadCounts(selectedTeam).after.overseas
               }
               description="Overseas squad members"
               icon={Users}
@@ -3152,9 +3360,7 @@ export default function SWOTAnalysis({
 
             <MetricCard
               label="Auction Purchases"
-              value={
-                selectedTeamData.manual_auction_purchases.length
-              }
+              value={selectedTeamData.auction_buy_count}
               description="New auction acquisitions"
               icon={ShoppingBag}
               color="#F59E0B"
@@ -3186,8 +3392,7 @@ export default function SWOTAnalysis({
 
                 <span className="text-2xl font-black">
                   {
-                    selectedTeamData.before_auction.composition
-                      .total_players
+                    getVerifiedSquadCounts(selectedTeam).before.total
                   }
                 </span>
               </div>
@@ -3232,8 +3437,7 @@ export default function SWOTAnalysis({
 
                 <span className="text-2xl font-black">
                   {
-                    selectedTeamData.after_auction.composition
-                      .total_players
+                    getVerifiedSquadCounts(selectedTeam).after.total
                   }
                 </span>
               </div>
@@ -3305,6 +3509,7 @@ export default function SWOTAnalysis({
                     <tr className="border-b border-slate-500/15 text-slate-500">
                       <th className="px-3 py-3">Player</th>
                       <th className="px-3 py-3">Role</th>
+                      <th className="px-3 py-3">Nationality</th>
                       <th className="px-3 py-3">Sold Price</th>
                     </tr>
                   </thead>
@@ -3322,6 +3527,12 @@ export default function SWOTAnalysis({
 
                           <td className="px-3 py-3 text-slate-500">
                             {player.role}
+                          </td>
+
+                          <td className="px-3 py-3">
+                            <span className={player.country === 'Overseas' ? 'rounded-lg bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-500' : 'rounded-lg bg-blue-500/10 px-2.5 py-1 text-xs font-semibold text-blue-500'}>
+                              {player.country ?? 'Indian'}
+                            </span>
                           </td>
 
                           <td className="px-3 py-3 font-bold text-amber-500">
@@ -3383,7 +3594,10 @@ export default function SWOTAnalysis({
                 </thead>
 
                 <tbody>
-                  {rankings.map((ranking) => (
+                  {rankings.map((ranking) => {
+                    const teamData = data?.teams.find((team) => team.team === ranking.team)
+                    const improvement = teamData ? getTeamScoreImprovement(teamData) : 0
+                    return (
                     <tr
                       key={ranking.team}
                       className={`border-b border-slate-500/10 transition hover:bg-slate-500/5 ${
@@ -3439,17 +3653,10 @@ export default function SWOTAnalysis({
                       </td>
 
                       <td
-                        className={`px-4 py-4 font-bold ${getImprovementColor(
-                          ranking.balance_improvement,
-                        )}`}
+                        className={`px-4 py-4 font-bold ${getImprovementColor(improvement)}`}
                       >
-                        {ranking.balance_improvement > 0
-                          ? '+'
-                          : ''}
-
-                        {formatScore(
-                          ranking.balance_improvement,
-                        )}
+                        {improvement > 0 ? '+' : ''}
+                        {formatScore(improvement)}
                       </td>
 
                       <td className="px-4 py-4">
@@ -3475,7 +3682,8 @@ export default function SWOTAnalysis({
                         </button>
                       </td>
                     </tr>
-                  ))}
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -3494,9 +3702,9 @@ export default function SWOTAnalysis({
           icon={TrendingUp}
         />
 
-        {data.biggest_improvements.length > 0 ? (
+        {biggestImprovements.length > 0 ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-            {data.biggest_improvements.map((item, index) => (
+            {biggestImprovements.map((item, index) => (
               <button
                 key={item.team}
                 onClick={() => {
@@ -3520,8 +3728,8 @@ export default function SWOTAnalysis({
                   {TEAM_NAMES[item.team] ?? item.team}
                 </p>
 
-                <p className="mt-2 text-2xl font-black text-emerald-500">
-                  +{formatScore(item.balance_improvement)}
+                <p className={`mt-2 text-2xl font-black ${getImprovementColor(item.balance_improvement)}`}>
+                  {item.balance_improvement > 0 ? '+' : ''}{formatScore(item.balance_improvement)}
                 </p>
 
                 <p className="mt-1 text-xs text-slate-500">
