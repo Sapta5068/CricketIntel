@@ -2574,7 +2574,7 @@ function TeamReportModal({
               <Card>
                 <SectionHeading
                   title="Complete Pre-Auction Squad"
-                  description={`${before.composition.total_players} retained and incoming traded players`}
+                  description={`${verifiedSquadCounts.before.total} retained and incoming traded players`}
                   icon={Users}
                 />
 
