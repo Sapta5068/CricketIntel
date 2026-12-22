@@ -2837,7 +2837,7 @@ function TeamReportModal({
               <Card>
                 <SectionHeading
                   title="Complete Post-Auction Squad"
-                  description={`${after.composition.total_players} players including auction acquisitions`}
+                  description={`${verifiedSquadCounts.after.total} players including auction acquisitions`}
                   icon={Users}
                 />
 
