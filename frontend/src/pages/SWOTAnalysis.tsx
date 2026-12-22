@@ -543,6 +543,61 @@ const ROLE_ORDER = [
   'Bowler',
 ]
 
+// Derive the pre-auction primary-role totals from the deduplicated player
+// records. This keeps the four department counts on the same player basis
+// as the squad total and prevents stale/overlapping API role summaries.
+function getPrimaryRoleCounts(players: Player[]): Record<string, number> {
+  const counts: Record<string, number> = {
+    Batter: 0,
+    'Wicket-Keeper': 0,
+    'All-Rounder': 0,
+    Bowler: 0,
+  }
+
+  players.forEach((player) => {
+    const role = String(player.role ?? '')
+      .toLowerCase()
+      .replace(/[-_]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+
+    // Assign every player to exactly one primary department. Check the more
+    // specific combined roles first so a wicketkeeper-batter is not counted
+    // again as a batter, and an all-rounder is not counted as a batter/bowler.
+    if (/wicket.?keeper|\bkeeper\b|\bwk\b/.test(role)) {
+      counts['Wicket-Keeper'] += 1
+    } else if (/all.?rounder|\bar\b/.test(role)) {
+      counts['All-Rounder'] += 1
+    } else if (/bowler|bowling|\bpace\b|\bspin\b/.test(role)) {
+      counts.Bowler += 1
+    } else if (/batter|batsman|batting/.test(role)) {
+      counts.Batter += 1
+    }
+  })
+
+  return counts
+}
+
+function getDepartmentRatingsFromPlayers(
+  ratings: DepartmentRating[],
+  players: Player[],
+): DepartmentRating[] {
+  const counts = getPrimaryRoleCounts(players)
+  const normalizeDepartment = (department: string) => {
+    const value = department.toLowerCase().replace(/[-_]/g, ' ').trim()
+    if (value.includes('wicket') || value.includes('keeper') || value === 'wk') return 'Wicket-Keeper'
+    if (value.includes('all rounder') || value === 'ar') return 'All-Rounder'
+    if (value.includes('bowl') || value.includes('pace') || value.includes('spin')) return 'Bowler'
+    if (value.includes('batt') || value.includes('batting')) return 'Batter'
+    return ''
+  }
+
+  return ratings.map((rating) => {
+    const role = normalizeDepartment(rating.department)
+    return role ? { ...rating, players: counts[role] ?? 0 } : rating
+  })
+}
+
 const SWOT_CONFIG = {
   strengths: {
     title: 'Strengths',
@@ -2530,11 +2585,11 @@ function TeamReportModal({
                   />
 
                   <DepartmentAnalysis
-                    ratings={
-                      report.before_auction_assessment
-                        .department_ratings
-                    }
-                  />
+                      ratings={getDepartmentRatingsFromPlayers(
+                        report.before_auction_assessment.department_ratings,
+                        report.before_auction_assessment.players,
+                      )}
+                    />
                 </Card>
 
                 <Card>
@@ -2790,10 +2845,10 @@ function TeamReportModal({
                   />
 
                   <DepartmentAnalysis
-                    ratings={
-                      report.after_auction_assessment
-                        .department_ratings
-                    }
+                    ratings={getDepartmentRatingsFromPlayers(
+                      report.after_auction_assessment.department_ratings,
+                      report.after_auction_assessment.players,
+                    )}
                   />
                 </Card>
 
@@ -3399,9 +3454,10 @@ export default function SWOTAnalysis({
 
               <div className="space-y-4">
                 {ROLE_ORDER.map((role) => {
-                  const count =
-                    selectedTeamData.before_auction.composition
-                      .roles[role] ?? 0
+                  const beforeRoleCounts = getPrimaryRoleCounts(
+                    selectedTeamData.before_auction.players,
+                  )
+                  const count = beforeRoleCounts[role] ?? 0
 
                   return (
                     <div key={role}>
