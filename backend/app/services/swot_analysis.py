@@ -821,17 +821,54 @@ def calculate_team_swot(team: str, all_before_players: list[dict], all_purchases
     }
     return {
         "team": team,
-        "before_auction": {"composition": before_comp, "balance_score": before_score, "balance_rating": get_balance_rating(before_score), "players": before_players},
-        "after_auction": {"composition": after_comp, "balance_score": after_score, "balance_rating": get_balance_rating(after_score), "players": after_players},
-        "scoring_breakdown": {"before": before_breakdown, "after": after_breakdown},
+
+        "before_auction": {
+            "composition": before_comp,
+            "balance_score": before_score,
+            "balance_rating": get_balance_rating(before_score),
+            "players": before_players,
+        },
+
+        "after_auction": {
+            "composition": after_comp,
+            "balance_score": after_score,
+            "balance_rating": get_balance_rating(after_score),
+            "players": after_players,
+        },
+
+        "balance_improvement": round(after_score - before_score, 1),
+
+        "scoring_breakdown": {
+            "before": before_breakdown,
+            "after": after_breakdown,
+        },
+
         "auction_purchases": display_purchases,
 
-# Manually maintained auction purchase table.
-"manual_auction_purchases": MANUAL_AUCTION_PURCHASES.get(team, []),
+        "manual_auction_purchases": MANUAL_AUCTION_PURCHASES.get(team, []),
 
-# Manually maintained department assessment.
-"manual_department_assessment": MANUAL_DEPARTMENT_ASSESSMENTS.get(team, {}),
-        "acquisitions": [{"player_name": p["player_name"], "role": p["role"], "role_detail": p.get("role_detail", p["role"]), "overseas": p["is_overseas"], "ipl_matches": p.get("ipl_matches"), "capabilities": [label for label, key in [("Batting", "batting"), ("Wicketkeeping", "wicketkeeping"), ("Bowling", "bowling")] if get_player_capabilities(p)[key]]} for p in purchases],
+        "manual_department_assessment": MANUAL_DEPARTMENT_ASSESSMENTS.get(team, {}),
+
+        "acquisitions": [
+            {
+                "player_name": p["player_name"],
+                "role": p["role"],
+                "role_detail": p.get("role_detail", p["role"]),
+                "overseas": p["is_overseas"],
+                "ipl_matches": p.get("ipl_matches"),
+                "capabilities": [
+                    label
+                    for label, key in [
+                        ("Batting", "batting"),
+                        ("Wicketkeeping", "wicketkeeping"),
+                        ("Bowling", "bowling"),
+                    ]
+                    if get_player_capabilities(p)[key]
+                ],
+            }
+            for p in purchases
+        ],
+
         "report": report,
     }
 
