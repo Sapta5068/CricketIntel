@@ -9,7 +9,10 @@ from app.services.analysis import (
     validate_team
 )
 
-from app.services.data_loader import refresh_datasets
+from app.services.data_loader import (
+    refresh_datasets,
+    get_team_post_auction_financials,
+)
 
 router = APIRouter(
     prefix="/api/analytics",
@@ -52,6 +55,56 @@ def get_financial_comparison():
         "currency": "INR Crore",
         "teams": compare_team_finances()
     }
+# ==================================================
+# 3A. POST-AUCTION FINANCIAL COMPARISON
+# ==================================================
+
+@router.get("/post-auction-financial-comparison")
+def get_post_auction_financial_comparison():
+
+    try:
+
+        financial_data = get_team_post_auction_financials()
+
+        monetary_fields = [
+            "total money spent",
+            "retention deduction",
+            "salary cap available",
+            "auction expenditure",
+            "total committed after auction",
+            "remaining purse",
+            "budget cap",
+        ]
+
+        teams = []
+
+        for team, details in financial_data.items():
+
+            team_data = details.copy()
+
+            # Convert INR Lakh into INR Crore.
+            for field in monetary_fields:
+
+                team_data[field] = round(
+                    float(team_data.get(field, 0)) / 100,
+                    2
+                )
+
+            teams.append(team_data)
+
+        return {
+            "season": 2027,
+            "currency": "INR Crore",
+            "budget_per_team": 130.0,
+            "teams": teams,
+        }
+
+    except Exception as error:
+
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to calculate post-auction financial comparison: {str(error)}"
+        )
 
 
 # ==================================================
@@ -76,6 +129,72 @@ def get_team_financial_analysis(team_short: str):
             team_short
         )
     }
+
+# ==================================================
+# 4A. INDIVIDUAL POST-AUCTION FINANCIAL ANALYSIS
+# ==================================================
+
+@router.get("/post-auction-financials/{team_short}")
+def get_team_post_auction_financial_analysis(team_short: str):
+
+    team_short = validate_team(team_short)
+
+    if team_short is None:
+
+        raise HTTPException(
+            status_code=404,
+            detail="Invalid IPL team code"
+        )
+
+    try:
+
+        financial_data = get_team_post_auction_financials()
+
+        team_data = financial_data.get(team_short)
+
+        if team_data is None:
+
+            raise HTTPException(
+                status_code=404,
+                detail="Financial information not found for this team"
+            )
+
+        monetary_fields = [
+            "total money spent",
+            "retention deduction",
+            "salary cap available",
+            "auction expenditure",
+            "total committed after auction",
+            "remaining purse",
+            "budget cap",
+        ]
+
+        result = team_data.copy()
+
+        # Convert INR Lakh into INR Crore.
+        for field in monetary_fields:
+
+            result[field] = round(
+                float(result.get(field, 0)) / 100,
+                2
+            )
+
+        return {
+            "season": 2027,
+            "currency": "INR Crore",
+            "team_short": team_short,
+            "financial_summary": result,
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to calculate post-auction financial analysis: {str(error)}"
+        )
 
 
 # ==================================================
@@ -125,7 +244,7 @@ def refresh_analytics_datasets():
             detail=f"Dataset refresh failed: {str(error)}"
         )
 
-    # ==================================================
+# ==================================================
 # 7. SWOT ANALYSIS
 # ==================================================
 

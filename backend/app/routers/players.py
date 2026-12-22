@@ -88,6 +88,27 @@ def filter_players(
     return df
 
 
+def prepare_traded_players(df):
+    """Add a Crore-denominated display value without losing raw Lakh data."""
+    if df is None:
+        return pd.DataFrame()
+
+    df = df.copy()
+
+    if "trade_amount_lakh" not in df.columns:
+        df["trade_amount_lakh"] = pd.NA
+
+    df["trade_amount_lakh"] = pd.to_numeric(
+        df["trade_amount_lakh"], errors="coerce"
+    ).astype("Float64")
+
+    df["trade_amount_cr"] = (
+        df["trade_amount_lakh"] / 100
+    ).round(2)
+
+    return df
+
+
 # ==================================================
 # 1. GET RETAINED PLAYERS
 # ==================================================
@@ -177,46 +198,30 @@ def get_all_released_players(
 
 @router.get("/traded")
 def get_all_traded_players(
-
     team: str = None,
-
     status: str = None,
-
-    search: str = None
-
+    search: str = None,
 ):
-
-    df = get_traded_players()
-
-        
-
+    df = prepare_traded_players(get_traded_players())
 
     df = filter_players(
         df,
-        team,
-        status,
-        search
+        team=team,
+        status=status,
+        search=search,
     )
 
-
     return {
-
         "season": 2027,
-
         "player_type": "Traded",
-
         "total_players": len(df),
-
-        "salary_unit": "INR Lakh",
-
-        "salary_note": (
-            "Listed salary represents the player's contract value. "
-            "Previous team is shown only when it can be identified "
-            "from the available dataset."
+        "trade_amount_unit": "INR Crore",
+        "trade_amount_source_unit": "INR Lakh",
+        "trade_amount_note": (
+            "Amounts are listed contract values associated with the trade; "
+            "verify reported figures before treating them as confirmed transfer fees."
         ),
-
-        "players": clean_dataframe(df)
-
+        "players": clean_dataframe(df),
     }
 
 
@@ -240,7 +245,7 @@ def get_team_players(team_short: str):
 
     released_df = get_released_players()
 
-    traded_df = get_traded_players()
+    traded_df = prepare_traded_players(get_traded_players())
 
     retained = retained_df[
         retained_df["team"] == team_short
@@ -322,7 +327,7 @@ def search_players(
 
     released_df = get_released_players().copy()
 
-    traded_df = get_traded_players().copy()
+    traded_df = prepare_traded_players(get_traded_players())
 
     if player_type == "retained":
 
@@ -372,6 +377,10 @@ def search_players(
         "search_query": q,
 
         "player_type": player_type,
+
+        "trade_amount_unit": "INR Crore",
+
+        "trade_amount_source_unit": "INR Lakh",
 
         "total_results": len(df),
 
@@ -481,12 +490,16 @@ def get_all_auction_players(
     # Keep the API response predictable even if an optional field is
     # absent from a particular auction-list version.
     required_columns = {
-        "player_name": "",
-        "country": "",
-        "specialism": "",
-        "player_category": "",
-        "reserve_price_lakh": None,
-    }
+    "player_name": "",
+    "country": "",
+    "specialism": "",
+    "player_category": "",
+    "reserve_price_lakh": None,
+    "base_price_lakh": None,
+    "final_price_lakh": None,
+    "auction_status": "",
+    "sold_to": "",
+}
 
     for column, default_value in required_columns.items():
         if column not in df.columns:

@@ -13,7 +13,9 @@ import {
   Swords,
   BookOpen,
   BarChart3,
+  PieChart,
   ShieldCheck,
+  Activity,
 } from 'lucide-react'
 
 interface SidebarProps {
@@ -33,46 +35,15 @@ const navigationItems = [
   { name: 'Teams', icon: Users, description: 'Franchises' },
   { name: 'Players', icon: UserRound, description: 'Retained & released' },
   { name: 'Auction Pool', icon: Gavel, description: 'Registered players' },
-  {
-    name: 'Auction Summary',
-    icon: BarChart3,
-    description: 'Auction results & spending',
-  },
-  {
-    name: 'Financial Analytics',
-    icon: Wallet,
-    description: 'Purse analysis',
-  },
-  {
-    name: 'Auction Insights',
-    icon: Lightbulb,
-    description: 'Team strategy',
-  },
-  {
-    name: 'Team Intelligence',
-    icon: Target,
-    description: 'Squad quality & targets',
-  },
-  {
-    name: 'Make My Own Team',
-    icon: UsersRound,
-    description: 'Build your ideal squad',
-  },
-  {
-    name: 'Make Your Playing 12',
-    icon: ShieldCheck,
-    description: 'Playing XI & Impact Player',
-  },
-  {
-    name: 'Auction War Room',
-    icon: Swords,
-    description: 'Live auction simulator',
-  },
-  {
-    name: 'Know About Players',
-    icon: BookOpen,
-    description: 'Player scouting profiles',
-  },
+  { name: 'Auction Summary', icon: BarChart3, description: 'Auction results & spending' },
+  { name: 'Financial Analytics', icon: Wallet, description: 'Purse analysis' },
+  { name: 'Auction Insights', icon: Lightbulb, description: 'Team strategy' },
+  { name: 'Team Intelligence', icon: Target, description: 'Squad quality & targets' },
+  { name: 'Make My Own Team', icon: UsersRound, description: 'Build your ideal squad' },
+  { name: 'Make Your Playing 12', icon: ShieldCheck, description: 'Playing XI & Impact Player' },
+  { name: 'Auction War Room', icon: Swords, description: 'Live auction simulator' },
+  { name: 'Know About Players', icon: BookOpen, description: 'Player scouting profiles' },
+  { name: 'SWOT Analysis', icon: PieChart, description: 'Team strengths & weaknesses' },
 ]
 
 export default function Sidebar({
@@ -100,9 +71,7 @@ export default function Sidebar({
         <button
           type="button"
           aria-label="Close navigation backdrop"
-          className={`fixed inset-0 z-40 bg-black/50 backdrop-blur-sm ${
-            overlay ? '' : 'lg:hidden'
-          }`}
+          className={`fixed inset-0 z-40 bg-black/50 backdrop-blur-sm ${overlay ? '' : 'lg:hidden'}`}
           onClick={onCloseMobile}
         />
       )}
@@ -122,7 +91,6 @@ export default function Sidebar({
               : '-translate-x-full lg:translate-x-0'
         }`}
       >
-        {/* HEADER */}
         <div
           className={`flex h-19 shrink-0 items-center justify-between border-b px-5 ${
             isDark ? 'border-slate-800' : 'border-slate-200'
@@ -138,32 +106,31 @@ export default function Sidebar({
             title="Go to homepage"
             className="rounded-lg text-left transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
-            {isCollapsed ? (
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-lg font-black text-white shadow-lg shadow-blue-600/20">
-                C
+            <span className="flex items-center gap-3 whitespace-nowrap">
+              {/* Keep the CricketIntel logo visible beside the app name. */}
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-blue-500 to-cyan-500 text-white shadow-lg shadow-blue-600/25">
+                <Activity size={23} strokeWidth={2.5} />
               </span>
-            ) : (
-              <span className="flex flex-col items-start whitespace-nowrap">
-                <span className="text-xl font-black tracking-tight">
-                  <span className="text-[#22a7ee]">Cricket</span>
-                  <span className={isDark ? 'text-white' : 'text-slate-900'}>
-                    Intel
+
+              {!isCollapsed && (
+                <span className="flex flex-col items-start">
+                  <span className="text-xl font-black tracking-tight">
+                    <span className="text-[#22a7ee]">Cricket</span>
+                    <span className={isDark ? 'text-white' : 'text-slate-900'}>Intel</span>
+                  </span>
+                  <span className="mt-0.5 text-[10px] font-semibold tracking-[1.5px] text-[#2263ee]">
+                    AUCTION INTELLIGENCE
                   </span>
                 </span>
-                <span className="mt-0.5 text-[10px] font-semibold tracking-[1.5px] text-[#2299ee]">
-                  AUCTION INTELLIGENCE
-                </span>
-              </span>
-            )}
+              )}
+            </span>
           </button>
 
           <button
             type="button"
             onClick={onCloseMobile}
             aria-label="Close navigation menu"
-            className={`rounded-lg p-2 transition ${
-              overlay ? '' : 'lg:hidden'
-            } ${
+            className={`rounded-lg p-2 transition ${overlay ? '' : 'lg:hidden'} ${
               isDark
                 ? 'text-slate-400 hover:bg-slate-800 hover:text-white'
                 : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
@@ -173,14 +140,11 @@ export default function Sidebar({
           </button>
         </div>
 
-        {/* SEASON INFORMATION */}
         {!isCollapsed && (
           <div className="px-5 pb-2 pt-7">
             <div
               className={`rounded-xl border px-4 py-3 ${
-                isDark
-                  ? 'border-blue-500/20 bg-blue-500/10'
-                  : 'border-blue-200 bg-blue-50'
+                isDark ? 'border-blue-500/20 bg-blue-500/10' : 'border-blue-200 bg-blue-50'
               }`}
             >
               <div className="flex items-center justify-between">
@@ -189,31 +153,17 @@ export default function Sidebar({
                 </span>
                 <span className="h-2 w-2 rounded-full bg-emerald-400" />
               </div>
-
-              <h3
-                className={`mt-1.5 text-lg font-bold ${
-                  isDark ? 'text-white' : 'text-slate-900'
-                }`}
-              >
+              <h3 className={`mt-1.5 text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 IPL 2027
               </h3>
-
-              <p
-                className={`mt-0.5 text-[11px] ${
-                  isDark ? 'text-slate-400' : 'text-slate-500'
-                }`}
-              >
+              <p className={`mt-0.5 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                 Auction Analysis
               </p>
             </div>
           </div>
         )}
 
-        {/* NAVIGATION */}
-        <nav
-          aria-label="Main menu"
-          className="flex-1 space-y-2 overflow-y-auto px-3 py-6"
-        >
+        <nav className="flex-1 space-y-2 overflow-y-auto px-3 py-6">
           {!isCollapsed && (
             <p
               className={`mb-4 px-3 text-[10px] font-bold tracking-[1.8px] ${
@@ -243,18 +193,11 @@ export default function Sidebar({
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950'
                 } ${isCollapsed ? 'justify-center' : ''}`}
               >
-                <Icon
-                  size={19}
-                  strokeWidth={isActive ? 2.3 : 1.8}
-                  className="shrink-0"
-                />
+                <Icon size={19} strokeWidth={isActive ? 2.3 : 1.8} className="shrink-0" />
 
                 {!isCollapsed && (
                   <div className="min-w-0 flex-1">
-                    <p className="text-[13px] font-semibold">
-                      {item.name}
-                    </p>
-
+                    <p className="text-[13px] font-semibold">{item.name}</p>
                     <p
                       className={`mt-0.5 text-[10px] ${
                         isActive
@@ -277,25 +220,15 @@ export default function Sidebar({
           })}
         </nav>
 
-        {/* FOOTER */}
-        <div
-          className={`shrink-0 border-t p-3 ${
-            isDark ? 'border-slate-800' : 'border-slate-200'
-          }`}
-        >
+        <div className={`shrink-0 border-t p-3 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
           <div
             className={`mb-3 flex items-center gap-3 rounded-xl p-3 ${
               isDark ? 'bg-slate-800/50' : 'bg-slate-100'
             } ${isCollapsed ? 'justify-center' : ''}`}
           >
             <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
-
             {!isCollapsed && (
-              <p
-                className={`text-xs font-semibold ${
-                  isDark ? 'text-slate-300' : 'text-slate-600'
-                }`}
-              >
+              <p className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
                 IPL 2027 Edition
               </p>
             )}
@@ -305,9 +238,7 @@ export default function Sidebar({
             <button
               type="button"
               onClick={onToggle}
-              aria-label={
-                isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'
-              }
+              aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               className={`hidden w-full items-center justify-center gap-2 rounded-lg py-2.5 text-xs font-medium transition lg:flex ${
                 isDark
                   ? 'text-slate-400 hover:bg-slate-800 hover:text-white'

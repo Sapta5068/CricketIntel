@@ -14,6 +14,7 @@ import AuctionPool from './pages/AuctionPool'
 import FinancialAnalytics from './pages/FinancialAnalytics'
 import AuctionInsights from './pages/AuctionInsights'
 import TeamIntelligence from './pages/TeamIntelligence'
+import SWOTAnalysis from './pages/SWOTAnalysis'
 import MakeMyOwnTeam from './pages/MakeMyOwnTeam'
 import AuctionWarRoom from './pages/AuctionWarRoom'
 import KnowAboutPlayers from './pages/KnowAboutPlayers'
@@ -36,6 +37,7 @@ const PAGE_SEARCH_ITEMS = [
   { name: 'Financial Analytics', keywords: 'finance purse budget money salary cap' },
   { name: 'Auction Insights', keywords: 'insights strategy targets weaknesses' },
   { name: 'Team Intelligence', keywords: 'team intelligence quality strengths weaknesses' },
+  { name: 'SWOT Analysis', keywords: 'swot strengths weaknesses opportunities threats team verdict auction impact squad analysis' },
   { name: 'Make My Own Team', keywords: 'build your own team squad builder' },
   { name: 'Auction War Room', keywords: 'mock auction live auction simulator' },
   { name: 'Know About Players', keywords: 'player scouting profiles age strengths roles' },
@@ -590,6 +592,10 @@ export default function App() {
 
             {currentPage === 'Team Intelligence' && (
               <TeamIntelligence theme={theme} />
+            )}
+
+            {currentPage === 'SWOT Analysis' && (
+              <SWOTAnalysis theme={theme} />
             )}
 
             {currentPage === 'Make My Own Team' && (

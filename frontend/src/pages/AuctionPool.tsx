@@ -126,13 +126,15 @@ export default function AuctionPool({ theme }: AuctionPoolProps) {
 
       result = result.filter((player) => {
         const searchableFields = [
-          player.player_name,
-          player.country,
-          player.specialism,
-          player.player_category,
-          player.ipl_2026_team,
-          player.auction_set,
-        ]
+  player.player_name,
+  player.country,
+  player.specialism,
+  player.player_category,
+  player.ipl_2026_team,
+  player.auction_set,
+  player.auction_status,
+  player.sold_to,
+]
 
         return searchableFields.some((value) =>
           String(value ?? '').toLocaleLowerCase().includes(query),
@@ -476,16 +478,19 @@ export default function AuctionPool({ theme }: AuctionPoolProps) {
         {/* AUCTION TABLE */}
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-225 text-left">
+          <table className="w-full min-w-300 text-left">
             <thead className={isDark ? 'bg-white/2.5' : 'bg-slate-50'}>
               <tr className={`text-[11px] font-bold uppercase tracking-wider ${mutedClass}`}>
-                <th className="px-6 py-4">Player</th>
-                <th className="px-6 py-4">Country</th>
-                <th className="px-6 py-4">Specialism</th>
-                <th className="px-6 py-4">Category / Experience</th>
-                <th className="px-6 py-4">Previous IPL Team</th>
-                <th className="px-6 py-4 text-right">Reserve Price</th>
-              </tr>
+  <th className="px-6 py-4">Player</th>
+  <th className="px-6 py-4">Country</th>
+  <th className="px-6 py-4">Specialism</th>
+  <th className="px-6 py-4">Category / Experience</th>
+  <th className="px-6 py-4">Previous IPL Team</th>
+  <th className="px-6 py-4 text-right">Reserve Price</th>
+  <th className="px-6 py-4 text-right">Final Price</th>
+  <th className="px-6 py-4 text-center">Auction Status</th>
+  <th className="px-6 py-4">Purchased By</th>
+</tr>
             </thead>
 
             <tbody className="divide-y divide-inherit">
@@ -555,19 +560,73 @@ export default function AuctionPool({ theme }: AuctionPoolProps) {
                     )}
                   </td>
 
-                  <td className="px-6 py-4 text-right">
-                    <div className="inline-flex items-center justify-end gap-1 text-sm font-extrabold text-purple-500">
-                      <IndianRupee size={14} />
+                  {/* RESERVE PRICE */}
 
-                      {player.reserve_price_lakh != null
-                        ? player.reserve_price_lakh.toLocaleString('en-IN')
-                        : 'N/A'}
-                    </div>
+<td className="px-6 py-4 text-right">
+  <div className="inline-flex items-center justify-end gap-1 text-sm font-extrabold text-purple-500">
+    <IndianRupee size={14} />
 
-                    <p className={`mt-0.5 text-[10px] ${mutedClass}`}>
-                      Reserve price · Lakh
-                    </p>
-                  </td>
+    {player.reserve_price_lakh != null
+      ? player.reserve_price_lakh.toLocaleString('en-IN')
+      : 'N/A'}
+  </div>
+
+  <p className={`mt-0.5 text-[10px] ${mutedClass}`}>
+    Reserve · Lakh
+  </p>
+</td>
+
+{/* FINAL AUCTION PRICE */}
+
+<td className="px-6 py-4 text-right">
+  {player.final_price_lakh != null ? (
+    <>
+      <div className="inline-flex items-center justify-end gap-1 text-sm font-extrabold text-emerald-500">
+        <IndianRupee size={14} />
+
+        {Number(player.final_price_lakh).toLocaleString('en-IN')}
+      </div>
+
+      <p className={`mt-0.5 text-[10px] ${mutedClass}`}>
+        Selling price · Lakh
+      </p>
+    </>
+  ) : (
+    <span className={`text-xs ${mutedClass}`}>
+      N/A
+    </span>
+  )}
+</td>
+
+{/* AUCTION STATUS */}
+
+<td className="px-6 py-4 text-center">
+  {player.auction_status ? (
+    <span
+      className={`inline-flex rounded-lg px-2.5 py-1 text-[11px] font-bold ${
+        player.auction_status.toLowerCase().includes('sold')
+          ? 'bg-emerald-500/10 text-emerald-500'
+          : player.auction_status.toLowerCase().includes('unsold')
+            ? 'bg-red-500/10 text-red-400'
+            : 'bg-amber-500/10 text-amber-500'
+      }`}
+    >
+      {player.auction_status}
+    </span>
+  ) : (
+    <span className={`text-xs ${mutedClass}`}>
+      Not available
+    </span>
+  )}
+</td>
+
+{/* PURCHASING TEAM */}
+
+<td className="px-6 py-4">
+  <span className={`text-xs font-bold ${headingClass}`}>
+    {player.sold_to || '—'}
+  </span>
+</td>
                 </tr>
               ))}
             </tbody>

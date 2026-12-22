@@ -18,6 +18,7 @@ import {
   Clock,
   LogIn,
   LogOut,
+  Activity,
 } from 'lucide-react'
 
 import { useAuth } from '../context/useAuth'
@@ -308,7 +309,7 @@ export default function Topbar({
 
   return (
     <header
-      className={`sticky top-0 z-30 flex h-19 items-center justify-between gap-4 border-b px-5 backdrop-blur-xl transition-colors duration-200 md:px-8 ${
+      className={`sticky top-0 z-30 flex h-19 items-center justify-between gap-3 border-b px-4 backdrop-blur-xl transition-colors duration-200 sm:px-5 md:px-8 ${
         isDark
           ? 'border-slate-800 bg-[#0b1220]/95'
           : 'border-slate-200 bg-white/95'
@@ -316,7 +317,9 @@ export default function Topbar({
     >
       {/* LEFT SECTION */}
 
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 shrink items-center gap-3">
+        {/* MENU BUTTON */}
+
         <button
           type="button"
           onClick={onMenuClick}
@@ -339,46 +342,45 @@ export default function Topbar({
           <Menu size={21} />
 
           {showBrand && (
-            <span className="text-xs font-semibold sm:inline">
+            <span className="hidden text-xs font-semibold sm:inline">
               Menu
             </span>
           )}
         </button>
 
-        {/* BRANDING */}
+        {/* CRICKETINTEL BRANDING */}
 
         {showBrand && (
-          <button
-            type="button"
-            onClick={() =>
-              window.scrollTo({ top: 0, behavior: 'smooth' })
-            }
-            className="hidden flex-col items-start sm:flex"
-            aria-label="CricketIntel home"
-          >
-            <span className="text-xl font-black tracking-tight">
-              <span className="text-[#22a7ee]">Cricket</span>
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-blue-500 to-cyan-400 text-white shadow-lg shadow-blue-500/20 sm:h-12 sm:w-12">
+              <Activity size={24} />
+            </div>
 
-              <span className={isDark ? 'text-white' : 'text-slate-900'}>
-                Intel
+            <div className="hidden min-w-0 flex-col items-start sm:flex">
+              <span className="text-xl font-black tracking-tight">
+                <span className="text-[#22a7ee]">Cricket</span>
+
+                <span className={isDark ? 'text-white' : 'text-slate-900'}>
+                  Intel
+                </span>
               </span>
-            </span>
 
-            <span className="mt-0.5 text-[10px] font-semibold tracking-[1.5px] text-[#2299ee]">
-              AUCTION INTELLIGENCE
-            </span>
-          </button>
+              <span className="mt-0.5 text-[10px] font-semibold tracking-[1.5px] text-[#2299ee]">
+                AUCTION INTELLIGENCE
+              </span>
+            </div>
+          </div>
         )}
       </div>
 
       {/* RIGHT SECTION */}
 
-      <div className="flex shrink-0 items-center gap-2 md:gap-3">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 md:gap-3">
         {/* GLOBAL SEARCH */}
 
         <div ref={searchContainerRef} className="relative">
           <div
-            className={`flex h-10 w-[min(46vw,220px)] items-center gap-2 rounded-xl border px-3 transition focus-within:border-blue-500 sm:w-56 lg:w-72 ${
+            className={`flex h-10 w-[min(34vw,180px)] items-center gap-2 rounded-xl border px-2.5 transition focus-within:border-blue-500 sm:w-56 sm:px-3 lg:w-72 ${
               isDark
                 ? 'border-slate-700 bg-slate-900/70'
                 : 'border-slate-200 bg-slate-50'
@@ -386,7 +388,7 @@ export default function Topbar({
           >
             <Search
               size={17}
-              className={isDark ? 'text-slate-500' : 'text-slate-400'}
+              className={isDark ? 'shrink-0 text-slate-500' : 'shrink-0 text-slate-400'}
             />
 
             <input
@@ -407,7 +409,7 @@ export default function Topbar({
               placeholder="Search teams, players, pages..."
               aria-label="Search all teams, players and pages"
               aria-expanded={showResults}
-              className={`w-full bg-transparent text-xs outline-none ${
+              className={`w-full min-w-0 bg-transparent text-xs outline-none ${
                 isDark
                   ? 'text-white placeholder:text-slate-500'
                   : 'text-slate-900 placeholder:text-slate-400'
@@ -520,7 +522,7 @@ export default function Topbar({
 
         {user ? (
           <div
-            className={`flex h-10 items-center gap-2 rounded-xl border px-2 sm:px-3 ${
+            className={`flex h-10 items-center gap-1.5 rounded-xl border px-1.5 sm:gap-2 sm:px-3 ${
               isDark
                 ? 'border-slate-700 bg-slate-900/70'
                 : 'border-slate-200 bg-slate-50'
@@ -567,12 +569,12 @@ export default function Topbar({
             <button
               type="button"
               onClick={onLoginClick}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-3 text-xs font-semibold text-white shadow-lg shadow-blue-600/15 transition hover:bg-blue-500 active:scale-95 sm:px-4"
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-2.5 text-xs font-semibold text-white shadow-lg shadow-blue-600/15 transition hover:bg-blue-500 active:scale-95 sm:px-4"
               aria-label="Login to CricketIntel"
               title="Login to CricketIntel"
             >
               <LogIn size={16} />
-              <span>Login</span>
+              <span className="hidden sm:inline">Login</span>
             </button>
           )
         )}
@@ -584,7 +586,7 @@ export default function Topbar({
           onClick={onToggleTheme}
           aria-label="Toggle theme"
           title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          className={`flex h-10 w-10 items-center justify-center rounded-xl border transition ${
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${
             isDark
               ? 'border-slate-700 bg-slate-900 text-yellow-400 hover:bg-slate-800'
               : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
