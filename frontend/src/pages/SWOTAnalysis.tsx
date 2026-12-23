@@ -1759,7 +1759,7 @@ function DepartmentVerdictCard({
   return (
     <Card>
       <SectionHeading
-        title="Department Assessment"
+        title="Team Verdict"
         description="Manually curated cricketing assessment of the squad"
         icon={Sparkles}
       />
@@ -3061,6 +3061,34 @@ export default function SWOTAnalysis({
   }
 
   const overview = data.overview
+  const verifiedBeforeTotal = TEAM_ORDER.reduce(
+    (sum, team) => sum + getVerifiedSquadCounts(team).before.total,
+    0,
+  )
+  const verifiedAfterTotal = TEAM_ORDER.reduce(
+    (sum, team) => sum + getVerifiedSquadCounts(team).after.total,
+    0,
+  )
+  const allPreAuctionPlayers = data.teams.flatMap((team) =>
+    team.before_auction.players,
+  )
+  const uniquePreAuctionPlayers = new Map<string, Player>()
+  allPreAuctionPlayers.forEach((player) => {
+    const key = canonicalPlayerKey(player.player_name)
+    const existing = uniquePreAuctionPlayers.get(key)
+    const isTraded = /\(T\)\s*$/i.test(player.player_name) ||
+      String(player.source ?? '').toLowerCase().includes('trad') ||
+      Boolean(player.previous_team)
+    if (!existing || (isTraded && !String(existing.source).toLowerCase().includes('trad'))) {
+      uniquePreAuctionPlayers.set(key, player)
+    }
+  })
+  const tradedPlayersTotal = Array.from(uniquePreAuctionPlayers.values()).filter((player) =>
+    /\(T\)\s*$/i.test(player.player_name) ||
+    String(player.source ?? '').toLowerCase().includes('trad') ||
+    Boolean(player.previous_team),
+  ).length
+  const retainedPlayersTotal = Math.max(0, verifiedBeforeTotal - tradedPlayersTotal)
 
   // ----------------------------------------------------------
   // MAIN PAGE
@@ -3068,7 +3096,7 @@ export default function SWOTAnalysis({
 
   return (
     <div
-      className={`min-h-screen space-y-8 p-4 sm:p-6 lg:p-8 ${pageBackground} ${pageText}`}
+      className={`min-h-screen w-full min-w-0 space-y-6 overflow-x-hidden p-3 sm:space-y-8 sm:p-6 lg:p-8 ${pageBackground} ${pageText}`}
     >
       {/* PAGE HEADER */}
 
@@ -3084,7 +3112,7 @@ export default function SWOTAnalysis({
             </span>
           </div>
 
-          <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
+          <h1 className="text-2xl font-black tracking-tight sm:text-4xl">
             Squad SWOT Analysis
           </h1>
 
@@ -3097,7 +3125,7 @@ export default function SWOTAnalysis({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-3">
           <button
             onClick={() => refetch()}
             disabled={isFetching}
@@ -3141,7 +3169,7 @@ export default function SWOTAnalysis({
           </span>
         </div>
 
-        <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
+        <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-10 sm:gap-2">
           {TEAM_ORDER.map((team) => {
             const color = TEAM_COLORS[team]
             const isSelected = selectedTeam === team
@@ -3153,7 +3181,7 @@ export default function SWOTAnalysis({
                 aria-pressed={isSelected}
                 aria-label={`Select ${TEAM_NAMES[team]}`}
                 title={TEAM_NAMES[team]}
-                className="flex min-h-12 items-center justify-center rounded-xl border px-2 py-3 text-sm font-black transition-all duration-200 hover:-translate-y-0.5"
+                className="flex min-h-10 min-w-0 items-center justify-center rounded-xl border px-1.5 py-2.5 text-xs font-black transition-all duration-200 hover:-translate-y-0.5 sm:min-h-12 sm:px-2 sm:py-3 sm:text-sm"
                 style={{
                   color,
                   backgroundColor: isSelected
@@ -3183,23 +3211,28 @@ export default function SWOTAnalysis({
           icon={Activity}
         />
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
           <MetricCard
             label="Total Teams"
-            value={overview.total_teams}
+            value={TEAM_ORDER.length}
             description="Participating franchises"
             icon={Shield}
             color="#3B82F6"
           />
-
           <MetricCard
-            label="Before Auction"
-            value={overview.total_players_before_auction}
-            description="Retained and incoming traded players"
+            label="Retained Players"
+            value={retainedPlayersTotal}
+            description="Players retained by their original teams"
             icon={Users}
             color="#94A3B8"
           />
-
+          <MetricCard
+            label="Traded Players"
+            value={tradedPlayersTotal}
+            description="Incoming traded players across all teams"
+            icon={Activity}
+            color="#8B5CF6"
+          />
           <MetricCard
             label="Auction Purchases"
             value={overview.total_auction_purchases}
@@ -3207,11 +3240,10 @@ export default function SWOTAnalysis({
             icon={ShoppingBag}
             color="#F59E0B"
           />
-
           <MetricCard
-            label="After Auction"
-            value={overview.total_players_after_auction}
-            description="Final calculated squad members"
+            label="Final Squad Members"
+            value={verifiedAfterTotal}
+            description={`Calculated post-auction total (${verifiedAfterTotal} across 10 teams)`}
             icon={Users}
             color="#10B981"
           />
@@ -3454,8 +3486,10 @@ export default function SWOTAnalysis({
 
               <div className="space-y-4">
                 {ROLE_ORDER.map((role) => {
+                  // Use the exact same player records as the Analyze Team
+                  // pre-auction Department Assessment.
                   const beforeRoleCounts = getPrimaryRoleCounts(
-                    selectedTeamData.before_auction.players,
+                    selectedTeamData.report.before_auction_assessment.players,
                   )
                   const count = beforeRoleCounts[role] ?? 0
 
@@ -3500,9 +3534,12 @@ export default function SWOTAnalysis({
 
               <div className="space-y-4">
                 {ROLE_ORDER.map((role) => {
-                  const count =
-                    selectedTeamData.after_auction.composition
-                      .roles[role] ?? 0
+                  // Use the exact same player records and primary-role
+                  // assignment as the Analyze Team post-auction assessment.
+                  const afterRoleCounts = getPrimaryRoleCounts(
+                    selectedTeamData.report.after_auction_assessment.players,
+                  )
+                  const count = afterRoleCounts[role] ?? 0
 
                   return (
                     <div key={role}>
@@ -3523,30 +3560,6 @@ export default function SWOTAnalysis({
                 })}
               </div>
             </Card>
-          </div>
-
-          {/* SWOT */}
-
-          <div>
-            <SectionHeading
-              title="Team SWOT Analysis"
-              description={`${selectedTeam} strengths, weaknesses, opportunities and threats`}
-              icon={Shield}
-            />
-
-            <div className="grid gap-4 md:grid-cols-2">
-              {(
-                Object.keys(SWOT_CONFIG) as (
-                  keyof typeof SWOT_CONFIG
-                )[]
-              ).map((category) => (
-                <SWOTCategoryCard
-                  key={category}
-                  category={category}
-                  items={selectedTeamData.swot[category]}
-                />
-              ))}
-            </div>
           </div>
 
           {/* MANUAL AUCTION PURCHASES */}
@@ -3686,7 +3699,7 @@ export default function SWOTAnalysis({
                       </td>
 
                       <td className="px-4 py-4 font-semibold">
-                        {ranking.total_players}
+                        {getVerifiedSquadCounts(ranking.team).after.total}
                       </td>
 
                       <td className="px-4 py-4">
